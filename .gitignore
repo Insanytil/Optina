@@ -16,3 +16,7 @@ Desktop.ini
 *.swo
 *~
 *.log
+
+# Clés privées (Enable Banking, etc.)
+secrets/
+*.pem
