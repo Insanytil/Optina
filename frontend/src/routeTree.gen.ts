@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as GuestRouteImport } from './routes/_guest'
 import { Route as ProtectedRouteImport } from './routes/_protected'
+import { Route as BienvenueRouteImport } from './routes/bienvenue'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as GuestLoginRouteImport } from './routes/_guest/login'
 import { Route as ProtectedIndexRouteImport } from './routes/_protected/index'
 import { Route as ProtectedBudgetsRouteImport } from './routes/_protected/budgets'
@@ -21,6 +23,8 @@ import { Route as ProtectedOverviewRouteImport } from './routes/_protected/overv
 import { Route as ProtectedRecurrencesRouteImport } from './routes/_protected/recurrences'
 import { Route as ProtectedTransactionsRouteImport } from './routes/_protected/transactions'
 import { Route as ProtectedWalletsRouteImport } from './routes/_protected/wallets'
+import { Route as BanksCallbackRouteImport } from './routes/banks.callback'
+import { Route as ProtectedBanksIndexRouteImport } from './routes/_protected/banks/index'
 import { Route as ProtectedSettingsBudgetsRouteImport } from './routes/_protected/settings/budgets'
 import { Route as ProtectedWalletsIndexRouteImport } from './routes/_protected/wallets/index'
 import { Route as ProtectedWalletsWalletIdRouteImport } from './routes/_protected/wallets/$walletId'
@@ -31,6 +35,16 @@ const GuestRoute = GuestRouteImport.update({
 } as any)
 const ProtectedRoute = ProtectedRouteImport.update({
   id: '/_protected',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BienvenueRoute = BienvenueRouteImport.update({
+  id: '/bienvenue',
+  path: '/bienvenue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuestLoginRoute = GuestLoginRouteImport.update({
@@ -83,6 +97,16 @@ const ProtectedWalletsRoute = ProtectedWalletsRouteImport.update({
   path: '/wallets',
   getParentRoute: () => ProtectedRoute,
 } as any)
+const BanksCallbackRoute = BanksCallbackRouteImport.update({
+  id: '/banks/callback',
+  path: '/banks/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProtectedBanksIndexRoute = ProtectedBanksIndexRouteImport.update({
+  id: '/banks/',
+  path: '/banks/',
+  getParentRoute: () => ProtectedRoute,
+} as any)
 const ProtectedSettingsBudgetsRoute =
   ProtectedSettingsBudgetsRouteImport.update({
     id: '/settings/budgets',
@@ -103,6 +127,8 @@ const ProtectedWalletsWalletIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof ProtectedIndexRoute
+  '/bienvenue': typeof BienvenueRoute
+  '/privacy': typeof PrivacyRoute
   '/login': typeof GuestLoginRoute
   '/budgets': typeof ProtectedBudgetsRoute
   '/categories': typeof ProtectedCategoriesRoute
@@ -112,12 +138,16 @@ export interface FileRoutesByFullPath {
   '/recurrences': typeof ProtectedRecurrencesRoute
   '/transactions': typeof ProtectedTransactionsRoute
   '/wallets': typeof ProtectedWalletsRouteWithChildren
+  '/banks/callback': typeof BanksCallbackRoute
   '/settings/budgets': typeof ProtectedSettingsBudgetsRoute
   '/wallets/$walletId': typeof ProtectedWalletsWalletIdRoute
+  '/banks/': typeof ProtectedBanksIndexRoute
   '/wallets/': typeof ProtectedWalletsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof ProtectedIndexRoute
+  '/bienvenue': typeof BienvenueRoute
+  '/privacy': typeof PrivacyRoute
   '/login': typeof GuestLoginRoute
   '/budgets': typeof ProtectedBudgetsRoute
   '/categories': typeof ProtectedCategoriesRoute
@@ -126,14 +156,18 @@ export interface FileRoutesByTo {
   '/overview': typeof ProtectedOverviewRoute
   '/recurrences': typeof ProtectedRecurrencesRoute
   '/transactions': typeof ProtectedTransactionsRoute
+  '/banks/callback': typeof BanksCallbackRoute
   '/settings/budgets': typeof ProtectedSettingsBudgetsRoute
   '/wallets/$walletId': typeof ProtectedWalletsWalletIdRoute
+  '/banks': typeof ProtectedBanksIndexRoute
   '/wallets': typeof ProtectedWalletsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_guest': typeof GuestRouteWithChildren
   '/_protected': typeof ProtectedRouteWithChildren
+  '/bienvenue': typeof BienvenueRoute
+  '/privacy': typeof PrivacyRoute
   '/_guest/login': typeof GuestLoginRoute
   '/_protected/budgets': typeof ProtectedBudgetsRoute
   '/_protected/categories': typeof ProtectedCategoriesRoute
@@ -143,15 +177,19 @@ export interface FileRoutesById {
   '/_protected/recurrences': typeof ProtectedRecurrencesRoute
   '/_protected/transactions': typeof ProtectedTransactionsRoute
   '/_protected/wallets': typeof ProtectedWalletsRouteWithChildren
+  '/banks/callback': typeof BanksCallbackRoute
   '/_protected/': typeof ProtectedIndexRoute
   '/_protected/settings/budgets': typeof ProtectedSettingsBudgetsRoute
   '/_protected/wallets/$walletId': typeof ProtectedWalletsWalletIdRoute
+  '/_protected/banks/': typeof ProtectedBanksIndexRoute
   '/_protected/wallets/': typeof ProtectedWalletsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/bienvenue'
+    | '/privacy'
     | '/login'
     | '/budgets'
     | '/categories'
@@ -161,12 +199,16 @@ export interface FileRouteTypes {
     | '/recurrences'
     | '/transactions'
     | '/wallets'
+    | '/banks/callback'
     | '/settings/budgets'
     | '/wallets/$walletId'
+    | '/banks/'
     | '/wallets/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/bienvenue'
+    | '/privacy'
     | '/login'
     | '/budgets'
     | '/categories'
@@ -175,13 +217,17 @@ export interface FileRouteTypes {
     | '/overview'
     | '/recurrences'
     | '/transactions'
+    | '/banks/callback'
     | '/settings/budgets'
     | '/wallets/$walletId'
+    | '/banks'
     | '/wallets'
   id:
     | '__root__'
     | '/_guest'
     | '/_protected'
+    | '/bienvenue'
+    | '/privacy'
     | '/_guest/login'
     | '/_protected/budgets'
     | '/_protected/categories'
@@ -191,15 +237,20 @@ export interface FileRouteTypes {
     | '/_protected/recurrences'
     | '/_protected/transactions'
     | '/_protected/wallets'
+    | '/banks/callback'
     | '/_protected/'
     | '/_protected/settings/budgets'
     | '/_protected/wallets/$walletId'
+    | '/_protected/banks/'
     | '/_protected/wallets/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   GuestRoute: typeof GuestRouteWithChildren
   ProtectedRoute: typeof ProtectedRouteWithChildren
+  BienvenueRoute: typeof BienvenueRoute
+  PrivacyRoute: typeof PrivacyRoute
+  BanksCallbackRoute: typeof BanksCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -216,6 +267,20 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof ProtectedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bienvenue': {
+      id: '/bienvenue'
+      path: '/bienvenue'
+      fullPath: '/bienvenue'
+      preLoaderRoute: typeof BienvenueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_guest/login': {
@@ -288,6 +353,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedWalletsRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/banks/callback': {
+      id: '/banks/callback'
+      path: '/banks/callback'
+      fullPath: '/banks/callback'
+      preLoaderRoute: typeof BanksCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_protected/banks/': {
+      id: '/_protected/banks/'
+      path: '/banks'
+      fullPath: '/banks/'
+      preLoaderRoute: typeof ProtectedBanksIndexRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
     '/_protected/settings/budgets': {
       id: '/_protected/settings/budgets'
       path: '/settings/budgets'
@@ -346,6 +425,7 @@ interface ProtectedRouteChildren {
   ProtectedWalletsRoute: typeof ProtectedWalletsRouteWithChildren
   ProtectedIndexRoute: typeof ProtectedIndexRoute
   ProtectedSettingsBudgetsRoute: typeof ProtectedSettingsBudgetsRoute
+  ProtectedBanksIndexRoute: typeof ProtectedBanksIndexRoute
 }
 
 const ProtectedRouteChildren: ProtectedRouteChildren = {
@@ -359,6 +439,7 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedWalletsRoute: ProtectedWalletsRouteWithChildren,
   ProtectedIndexRoute: ProtectedIndexRoute,
   ProtectedSettingsBudgetsRoute: ProtectedSettingsBudgetsRoute,
+  ProtectedBanksIndexRoute: ProtectedBanksIndexRoute,
 }
 
 const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(
@@ -368,6 +449,9 @@ const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   GuestRoute: GuestRouteWithChildren,
   ProtectedRoute: ProtectedRouteWithChildren,
+  BienvenueRoute: BienvenueRoute,
+  PrivacyRoute: PrivacyRoute,
+  BanksCallbackRoute: BanksCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
