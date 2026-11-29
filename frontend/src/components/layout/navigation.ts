@@ -8,6 +8,7 @@ import {
   ChartNoAxesCombined,
   CalendarClock,
   Settings2,
+  Landmark,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { FileRoutesByTo } from '@/routeTree.gen'
@@ -49,6 +50,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
         icon: Settings2,
       },
       { label: 'Récurrences', to: '/recurrences', icon: Repeat2 },
+      { label: 'Banques', to: '/banks', icon: Landmark },
     ],
   },
 ]

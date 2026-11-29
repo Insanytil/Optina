@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { BudgetWatch } from '@/features/budgets/budget-watch'
+import { WalletBankStrip } from '@/features/banking/bank-status'
 import { forecastRecurrences } from '@/features/recurrences/api'
 import { localToday } from '@/features/transactions/form-values'
 import { ApiError } from '@/lib/api'
@@ -228,6 +229,8 @@ export function WalletDashboard({ walletId }: { walletId: string }) {
             </dl>
           )}
         </div>
+
+        <WalletBankStrip walletId={walletId} />
 
         <MonthPicker
           value={period}

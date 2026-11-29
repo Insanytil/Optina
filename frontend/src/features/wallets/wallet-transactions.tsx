@@ -19,7 +19,11 @@ import {
 import { categoryKeys, loadCategoryTree } from '@/features/categories/api'
 import type { Category } from '@/features/categories/api'
 import { CategorySearch } from '@/features/categories/category-search'
-import { listTransactions, transactionKeys } from '@/features/transactions/api'
+import {
+  formatIban,
+  listTransactions,
+  transactionKeys,
+} from '@/features/transactions/api'
 import type {
   Transaction,
   TransactionFilters,
@@ -80,6 +84,7 @@ export function WalletTransactions({
   const [categoryId, setCategoryId] = useState('')
   const [type, setType] = useState('')
   const [origin, setOrigin] = useState<'all' | 'recurring' | 'manual'>('all')
+  const [uncategorized, setUncategorized] = useState(false)
   const [selected, setSelected] = useState<Transaction | null>(null)
   const [editor, setEditor] = useState<Transaction | null>(null)
   const [deleting, setDeleting] = useState<Transaction | null>(null)
@@ -115,6 +120,7 @@ export function WalletTransactions({
     include_subcategories: true,
     q,
     origin,
+    uncategorized,
   }
   const query = useInfiniteQuery({
     queryKey: [...transactionKeys.all, 'wallet-list', filters],
@@ -132,7 +138,13 @@ export function WalletTransactions({
   )
   const groups = useMemo(() => groupByDay(items), [items])
   const first = query.data?.pages[0]
-  const filtered = !!(q || categoryId || type || origin !== 'all')
+  const filtered = !!(
+    q ||
+    categoryId ||
+    type ||
+    origin !== 'all' ||
+    uncategorized
+  )
 
   // Loads the next page when the end of the list comes into view.
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
@@ -170,7 +182,7 @@ export function WalletTransactions({
             id="wallet-transaction-search"
             type="search"
             value={search}
-            placeholder="Rechercher…"
+            placeholder="Libellé, communication, IBAN…"
             className={cn(chipClass, 'w-full pl-8')}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -179,7 +191,10 @@ export function WalletTransactions({
           <CategorySearch
             id="wallet-category-filter"
             value={categoryId}
-            onChange={setCategoryId}
+            onChange={(id) => {
+              setCategoryId(id)
+              if (id) setUncategorized(false)
+            }}
             categories={categories.data ?? []}
             placeholder="Catégorie"
           />
@@ -206,6 +221,20 @@ export function WalletTransactions({
           <option value="recurring">Fixes</option>
           <option value="manual">Variables</option>
         </select>
+        <button
+          type="button"
+          aria-pressed={uncategorized}
+          className={cn(
+            chipClass,
+            uncategorized && 'border-primary bg-primary/10',
+          )}
+          onClick={() => {
+            setUncategorized(!uncategorized)
+            setCategoryId('')
+          }}
+        >
+          Sans catégorie
+        </button>
         {filtered && (
           <Button
             variant="ghost"
@@ -216,6 +245,7 @@ export function WalletTransactions({
               setCategoryId('')
               setType('')
               setOrigin('all')
+              setUncategorized(false)
             }}
           >
             <X aria-hidden="true" />
@@ -404,8 +434,26 @@ export function WalletTransactions({
                   <dd>
                     {current.recurrence_id
                       ? 'Fixe (récurrence)'
-                      : 'Variable (saisie)'}
+                      : current.bank_account_id
+                        ? 'Importée de la banque'
+                        : 'Variable (saisie)'}
                   </dd>
+                  {current.bank_communication && (
+                    <>
+                      <dt className="text-muted-foreground">Communication</dt>
+                      <dd className="break-words">
+                        {current.bank_communication}
+                      </dd>
+                    </>
+                  )}
+                  {current.counterparty_iban && (
+                    <>
+                      <dt className="text-muted-foreground">Compte</dt>
+                      <dd className="font-mono text-xs tabular-nums">
+                        {formatIban(current.counterparty_iban)}
+                      </dd>
+                    </>
+                  )}
                   {current.note && (
                     <>
                       <dt className="text-muted-foreground">Note</dt>

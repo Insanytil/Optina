@@ -15,7 +15,16 @@ export interface Transaction {
   note: string | null
   created_at: string
   updated_at: string
+  /** Set when the entry comes from the bank: amount and date are locked. */
+  bank_account_id?: string | null
+  possible_duplicate?: boolean
+  /** As sent by the bank (read-only). */
+  bank_communication?: string | null
+  counterparty_iban?: string | null
 }
+
+/** "BE71096123456769" → "BE71 0961 2345 6769". */
+export const formatIban = (iban: string) => iban.replace(/(.{4})(?=.)/g, '$1 ')
 export interface TransactionValues {
   wallet_id: string
   category_id: string | null
@@ -35,6 +44,8 @@ export interface TransactionFilters {
   include_subcategories: boolean
   q?: string
   origin?: 'all' | 'recurring' | 'manual'
+  /** Only entries without a category. */
+  uncategorized?: boolean
 }
 export interface TransactionPage {
   items: Transaction[]
