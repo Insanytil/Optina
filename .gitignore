@@ -20,3 +20,6 @@ Desktop.ini
 # Clés privées (Enable Banking, etc.)
 secrets/
 *.pem
+
+# Local Claude app settings
+.claude/
