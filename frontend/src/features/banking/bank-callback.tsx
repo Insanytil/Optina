@@ -66,6 +66,7 @@ export function BankCallback({
               </p>
             )}
             <Button
+              nativeButton={false}
               render={
                 firstWallet ? (
                   <Link to="/bienvenue" search={{}} replace />
