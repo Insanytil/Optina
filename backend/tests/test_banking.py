@@ -168,3 +168,76 @@ class BankDetailsTests(unittest.TestCase):
         rules = [("enola", "family"), ("loyer", "rent"), ("be11000000000011", "by-iban")]
         self.assertEqual(rule_for(entry.search_text, rules), "by-iban")
         self.assertEqual(rule_for(entry.search_text, rules[:2]), "rent")
+
+
+class AccessLimitTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        patcher = patch.object(client_module, "_token", return_value="t")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    async def test_rate_limit_is_recognised_by_status_or_code(self):
+        for response in (httpx.Response(429, json={"message": "Too many"}),
+                         httpx.Response(400, json={"message": "Limit", "error": "ASPSP_RATE_LIMIT_EXCEEDED"})):
+            with self.assertRaises(BankApiError) as caught:
+                await EnableBankingClient(httpx.MockTransport(lambda request, r=response: r)).balances("acc")
+            self.assertTrue(caught.exception.rate_limited)
+
+    async def test_psu_headers_reach_the_bank(self):
+        seen = []
+
+        def handler(request):
+            seen.append(request.headers.get("Psu-Ip-Address"))
+            return httpx.Response(200, json={"transactions": []})
+
+        await EnableBankingClient(httpx.MockTransport(handler)).transactions(
+            "acc", date(2026, 11, 1), {"Psu-Ip-Address": "203.0.113.9"})
+        self.assertEqual(seen, ["203.0.113.9"])
+
+    def _service_with(self, account, connection):
+        db = MagicMock(commit=AsyncMock(), rollback=AsyncMock())
+        db.execute = AsyncMock(return_value=MagicMock(all=lambda: [(account, connection)]))
+        service = BankingService(db, client=MagicMock())
+        service._sync_account = AsyncMock()
+        return service
+
+    async def test_sync_button_waits_fifteen_minutes(self):
+        from datetime import UTC, datetime, timedelta
+        account = SimpleNamespace(id=uuid4(), last_synced_at=datetime.now(UTC) - timedelta(minutes=5))
+        connection = SimpleNamespace(valid_until=None, status="active", aspsp_name="Belfius")
+        service = self._service_with(account, connection)
+        result = await service.sync(uuid4(), force=True, manual=True)
+        self.assertEqual(result.recent, 1)
+        service._sync_account.assert_not_awaited()
+        account.last_synced_at -= timedelta(minutes=15)
+        await service.sync(uuid4(), force=True, manual=True)
+        service._sync_account.assert_awaited_once()
+
+    async def test_rate_limit_never_expires_the_consent(self):
+        account = SimpleNamespace(id=uuid4(), last_synced_at=None)
+        connection = SimpleNamespace(valid_until=None, status="active", aspsp_name="Belfius")
+        service = self._service_with(account, connection)
+        service._sync_account = AsyncMock(side_effect=BankApiError(429, "Too many"))
+        result = await service.sync(uuid4(), force=True)
+        self.assertEqual(connection.status, "active")
+        self.assertIn("limite le nombre d'accès", result.errors[0])
+
+
+class PsuHeaderTests(unittest.TestCase):
+    def _request(self, client_ip, forwarded=None):
+        from starlette.requests import Request
+        headers = [(b"user-agent", b"Firefox"), (b"accept-language", b"fr-BE")]
+        if forwarded:
+            headers.append((b"x-forwarded-for", forwarded.encode()))
+        return Request({"type": "http", "headers": headers, "client": (client_ip, 1234)})
+
+    def test_private_addresses_send_nothing(self):
+        from app.modules.banking.router import psu_headers
+        self.assertIsNone(psu_headers(self._request("127.0.0.1")))
+        self.assertIsNone(psu_headers(self._request("100.101.102.103")))  # Tailscale
+
+    def test_public_address_describes_the_present_user(self):
+        from app.modules.banking.router import psu_headers
+        headers = psu_headers(self._request("127.0.0.1", forwarded="81.240.10.20, 10.0.0.1"))
+        self.assertEqual(headers, {"Psu-Ip-Address": "81.240.10.20", "Psu-User-Agent": "Firefox",
+                                   "Psu-Accept-language": "fr-BE"})

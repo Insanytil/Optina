@@ -24,6 +24,8 @@ from app.modules.wallet.services.wallet_service import WalletService
 
 CONSENT_DAYS = 180
 SYNC_EVERY = timedelta(hours=6)
+# The sync button may not hammer the bank either.
+MANUAL_SYNC_EVERY = timedelta(minutes=15)
 MATCH_DAYS = 3
 # Re-read a few days back: banks sometimes book late.
 OVERLAP_DAYS = 10
@@ -49,6 +51,8 @@ class BankingService:
         self.db = db
         self.client = client or EnableBankingClient()
         self.wallets = WalletRepository(db)
+        # Set when the user is here and asked for the sync: tells the bank it is not a background read.
+        self.psu: dict[str, str] | None = None
 
     # Connections -----------------------------------------------------------
 
@@ -185,7 +189,9 @@ class BankingService:
 
     # Sync --------------------------------------------------------------------
 
-    async def sync(self, user_id: uuid.UUID, force: bool = False, account_id: uuid.UUID | None = None) -> SyncResult:
+    async def sync(self, user_id: uuid.UUID, force: bool = False, account_id: uuid.UUID | None = None,
+                   manual: bool = False) -> SyncResult:
+        """`force` ignores the 6 h spacing; `manual` (the sync button) still waits 15 min between reads."""
         result = SyncResult()
         query = (select(BankAccount, BankConnection).join(BankConnection, BankConnection.id == BankAccount.connection_id)
                  .where(BankAccount.user_id == user_id, BankAccount.wallet_id.is_not(None),
@@ -198,12 +204,18 @@ class BankingService:
                 await self.db.commit()
                 result.errors.append(f"L'accord avec {connection.aspsp_name} a expiré.")
                 continue
-            if not force and account.last_synced_at and now() - account.last_synced_at < SYNC_EVERY:
+            wait = MANUAL_SYNC_EVERY if manual else None if force else SYNC_EVERY
+            if wait and account.last_synced_at and now() - account.last_synced_at < wait:
+                result.recent += 1
                 continue
             try:
                 await self._sync_account(user_id, account, result)
             except BankApiError as error:
                 await self.db.rollback()
+                if error.rate_limited:
+                    result.errors.append(f"{connection.aspsp_name} limite le nombre d'accès à vos comptes : "
+                                         "réessayez dans quelques heures. Rien n'est perdu.")
+                    continue
                 if error.status in (401, 403):
                     connection.status = ConnectionStatus.EXPIRED
                     await self.db.commit()
@@ -218,8 +230,8 @@ class BankingService:
         if prefetched:
             balance, raw = prefetched
         else:
-            balance = pick_balance(await self.client.balances(account.account_uid))
-            raw = await self.client.transactions(account.account_uid, start)
+            balance = pick_balance(await self.client.balances(account.account_uid, self.psu))
+            raw = await self.client.transactions(account.account_uid, start, self.psu)
         entries = [e for e in map(parse_entry, raw) if e and e.date >= (account.import_from or start)]
         await self.wallets.lock_many(user_id=user_id, wallet_ids=[account.wallet_id])
         known = set(await self.db.scalars(select(WalletTransaction.bank_ref).where(

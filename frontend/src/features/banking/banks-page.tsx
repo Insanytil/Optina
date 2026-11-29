@@ -32,6 +32,7 @@ import {
   daysLeft,
   deleteConnection,
   deleteRule,
+  describeSync,
   linkAccount,
   loadAspsps,
   loadConnections,
@@ -78,11 +79,7 @@ export function BanksPage({ linking }: { linking?: string }) {
     mutationFn: () => syncBanks(true),
     onSuccess: async (result) => {
       await refresh()
-      setMessage(
-        result.errors.length
-          ? result.errors.join(' ')
-          : `${result.imported + result.to_review} mouvement(s) importé(s), ${result.matched} rapproché(s).`,
-      )
+      setMessage(describeSync(result))
     },
     onError: (error) => setMessage(error.message),
   })

@@ -19,9 +19,15 @@ MAX_PAGES = 1000
 class BankApiError(Exception):
     """The bank aggregator refused or failed a call."""
 
-    def __init__(self, status: int, message: str):
+    def __init__(self, status: int, message: str, code: str | None = None):
         super().__init__(message)
         self.status = status
+        self.code = code
+
+    @property
+    def rate_limited(self) -> bool:
+        """The bank caps how often an account may be read (PSD2: ~4 times a day unattended)."""
+        return self.status == 429 or self.code == "ASPSP_RATE_LIMIT_EXCEEDED"
 
 
 @lru_cache
@@ -53,16 +59,20 @@ class EnableBankingClient:
         async with httpx.AsyncClient(base_url=settings.enable_banking_api_url, timeout=30,
                                      transport=self.transport) as client:
             try:
-                response = await client.request(method, path, headers={"Authorization": f"Bearer {_token()}"}, **kwargs)
+                headers = {"Authorization": f"Bearer {_token()}", **(kwargs.pop("headers", None) or {})}
+                response = await client.request(method, path, headers=headers, **kwargs)
             except httpx.HTTPError as error:
                 cause = f" ({type(error).__name__}: {error})" if settings.environment == "development" else ""
                 raise BankApiError(502, f"Le service bancaire ne répond pas. Réessayez dans un instant.{cause}") from None
         if response.status_code >= 400:
+            code = None
             try:
-                detail = response.json().get("message") or response.text
-            except ValueError:
+                body = response.json()
+                detail = body.get("message") or response.text
+                code = body.get("error") if isinstance(body.get("error"), str) else None
+            except (ValueError, AttributeError):
                 detail = response.text
-            raise BankApiError(response.status_code, str(detail)[:300])
+            raise BankApiError(response.status_code, str(detail)[:300], code)
         return response.json() if response.content else None
 
     async def aspsps(self, country: str) -> list[dict]:
@@ -86,15 +96,16 @@ class EnableBankingClient:
     async def delete_session(self, session_id: str) -> None:
         await self._call("DELETE", f"/sessions/{session_id}")
 
-    async def balances(self, account_uid: str) -> list[dict]:
-        return (await self._call("GET", f"/accounts/{account_uid}/balances"))["balances"]
+    async def balances(self, account_uid: str, psu: dict[str, str] | None = None) -> list[dict]:
+        return (await self._call("GET", f"/accounts/{account_uid}/balances", headers=psu))["balances"]
 
-    async def transactions(self, account_uid: str, date_from: date) -> list[dict]:
+    async def transactions(self, account_uid: str, date_from: date,
+                           psu: dict[str, str] | None = None) -> list[dict]:
         """Every transaction since `date_from`, following continuation keys."""
         items: list[dict] = []
         params: dict[str, str] = {"date_from": date_from.isoformat()}
         for _ in range(MAX_PAGES):
-            page = await self._call("GET", f"/accounts/{account_uid}/transactions", params=params)
+            page = await self._call("GET", f"/accounts/{account_uid}/transactions", params=params, headers=psu)
             items.extend(page.get("transactions") or [])
             key = page.get("continuation_key")
             if not key:

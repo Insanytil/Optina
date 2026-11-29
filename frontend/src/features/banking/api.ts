@@ -32,7 +32,27 @@ export interface SyncResult {
   imported: number
   matched: number
   to_review: number
+  /** Accounts skipped because they were read less than 15 minutes ago. */
+  recent: number
   errors: string[]
+}
+
+/** One sentence for the user after pressing the sync button. */
+export function describeSync(result: SyncResult) {
+  const parts: string[] = [...result.errors]
+  if (result.accounts) {
+    const added = result.imported + result.to_review
+    parts.push(
+      added || result.matched
+        ? `${added} mouvement${added > 1 ? 's' : ''} importé${added > 1 ? 's' : ''}, ${result.matched} rapproché${result.matched > 1 ? 's' : ''}.`
+        : 'Rien de nouveau à la banque.',
+    )
+  }
+  if (result.recent)
+    parts.push(
+      'Déjà à jour : la banque a été interrogée il y a moins de 15 minutes.',
+    )
+  return parts.join(' ')
 }
 export interface InboxItem {
   transaction: Transaction

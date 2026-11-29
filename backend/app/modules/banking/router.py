@@ -1,7 +1,8 @@
+import ipaddress
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +33,9 @@ async def run(service: BankingService, operation):
         raise HTTPException(error.status, str(error)) from None
     except BankApiError as error:
         await service.db.rollback()
+        if error.rate_limited:
+            raise HTTPException(429, "Votre banque limite le nombre d'accès à vos comptes : "
+                                     "réessayez dans quelques heures.") from None
         # The bank's own message helps in sandbox; never forward its status as ours.
         raise HTTPException(502 if error.status >= 500 else 400, f"La banque a refusé la demande : {error}") from None
     except (IntegrityError, DataError):
@@ -85,9 +89,38 @@ async def adjust_account(account_id: uuid.UUID, auth: CsrfProtectedSession, serv
     return await run(service, service.adjust(auth.user.id, account_id))
 
 
+def psu_headers(request: Request) -> dict[str, str] | None:
+    """Tells the bank the user is here (PSD2: not one of the ~4 daily background reads).
+
+    Only with a public IP: a private or loopback address (dev, Tailscale) means nothing
+    to the bank and some reject it, so the read then stays a background one.
+    """
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    ip = forwarded or (request.client.host if request.client else "")
+    try:
+        if not ipaddress.ip_address(ip).is_global:
+            return None
+    except ValueError:
+        return None
+    headers = {
+        "Psu-Ip-Address": ip,
+        "Psu-User-Agent": request.headers.get("user-agent", ""),
+        "Psu-Referer": request.headers.get("referer", ""),
+        "Psu-Accept": request.headers.get("accept", ""),
+        "Psu-Accept-Charset": request.headers.get("accept-charset", ""),
+        "Psu-Accept-Encoding": request.headers.get("accept-encoding", ""),
+        "Psu-Accept-language": request.headers.get("accept-language", ""),
+    }
+    return {name: value for name, value in headers.items() if value}
+
+
 @router.post("/sync", response_model=SyncResult)
-async def sync(payload: SyncRequest, auth: CsrfProtectedSession, service: Service):
-    return await run(service, service.sync(auth.user.id, payload.force, payload.account_id))
+async def sync(payload: SyncRequest, request: Request, auth: CsrfProtectedSession, service: Service):
+    # force = the sync button: the user is present, and the button is throttled.
+    if payload.force:
+        service.psu = psu_headers(request)
+    return await run(service, service.sync(auth.user.id, force=payload.force, account_id=payload.account_id,
+                                           manual=payload.force))
 
 
 @router.get("/inbox", response_model=list[InboxItem])

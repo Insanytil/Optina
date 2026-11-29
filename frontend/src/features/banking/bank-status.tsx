@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, TriangleAlert } from 'lucide-react'
@@ -10,6 +10,7 @@ import {
   adjustAccount,
   bankKeys,
   daysLeft,
+  describeSync,
   loadConnections,
   loadInbox,
   renewConnection,
@@ -111,9 +112,13 @@ export function WalletBankStrip({ walletId }: { walletId: string }) {
     queryFn: ({ signal }) => loadInbox(walletId, signal),
     enabled: !!account,
   })
+  const [notice, setNotice] = useState('')
   const sync = useMutation({
     mutationFn: () => syncBanks(true, account!.id),
-    onSuccess: refresh,
+    onSuccess: async (result) => {
+      setNotice(describeSync(result))
+      await refresh()
+    },
   })
   const adjust = useMutation({
     mutationFn: () => adjustAccount(account!.id),
@@ -167,6 +172,11 @@ export function WalletBankStrip({ walletId }: { walletId: string }) {
         >
           {waiting} mouvement{waiting > 1 ? 's' : ''} à classer →
         </Link>
+      )}
+      {notice && !sync.isPending && (
+        <p role="status" className="text-muted-foreground">
+          {notice}
+        </p>
       )}
       {(sync.error ?? adjust.error) && (
         <p role="alert" className="text-destructive">

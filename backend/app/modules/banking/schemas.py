@@ -80,6 +80,8 @@ class SyncResult(BaseModel):
     imported: int = 0
     matched: int = 0
     to_review: int = 0
+    # Accounts left alone because they were read moments ago.
+    recent: int = 0
     errors: list[str] = Field(default_factory=list)
 
 
