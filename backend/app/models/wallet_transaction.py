@@ -33,7 +33,10 @@ class WalletTransaction(BaseEntity):
         CheckConstraint("amount > 0 AND amount <> 'NaN'::numeric", name="positive_amount"),
         CheckConstraint("type IN ('expense', 'income')", name="valid_type"),
         CheckConstraint("kind IN ('standard', 'opening_balance')", name="valid_kind"),
-        CheckConstraint("(kind = 'standard' AND category_id IS NOT NULL) OR (kind = 'opening_balance' AND category_id IS NULL)", name="category_kind"),
+        # Imported bank entries may wait without a category ("À classer").
+        CheckConstraint("kind = 'standard' OR category_id IS NULL", name="category_kind"),
+        ForeignKeyConstraint(["bank_account_id"], ["bank_accounts.id"], name="fk_wallet_transactions_bank_account", ondelete="SET NULL"),
+        Index("uq_wallet_transactions_bank_ref", "bank_account_id", "bank_ref", unique=True, postgresql_where=text("bank_ref IS NOT NULL")),
         Index("ix_wallet_transactions_user_date", "user_id", "date", "id"),
         Index("ix_wallet_transactions_wallet_date", "wallet_id", "date", "id"),
         Index("ix_wallet_transactions_category_date", "category_id", "date", "id"),
@@ -50,6 +53,14 @@ class WalletTransaction(BaseEntity):
     date: Mapped[DateValue] = mapped_column(Date, nullable=False)
     label: Mapped[str] = mapped_column(String(255), nullable=False)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Set on entries that come from (or were matched with) the bank.
+    bank_account_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    bank_ref: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # As sent by the bank; read-only, used by search and rules.
+    bank_communication: Mapped[str | None] = mapped_column(Text, nullable=True)
+    counterparty_iban: Mapped[str | None] = mapped_column(String(34), nullable=True)
+    # Imported next to several look-alikes: the user decides.
+    possible_duplicate: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
 
     wallet: Mapped["Wallet"] = relationship(back_populates="transactions", foreign_keys=[wallet_id], lazy="raise")
     category: Mapped["Category | None"] = relationship(back_populates="transactions", foreign_keys=[category_id], lazy="raise")

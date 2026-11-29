@@ -2,7 +2,7 @@ import uuid
 from datetime import date as DateValue
 from decimal import Decimal
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.category import Category
@@ -45,6 +45,9 @@ class TransactionRepository:
                 clauses.append(WalletTransaction.category_id.in_(select(subtree.c.id)))
             else:
                 clauses.append(WalletTransaction.category_id == params.category_id)
+        if params.uncategorized:
+            clauses.append(WalletTransaction.category_id.is_(None))
+            clauses.append(WalletTransaction.kind == TransactionKind.STANDARD)
         if params.type:
             clauses.append(WalletTransaction.type == params.type)
         if params.kind:
@@ -54,7 +57,9 @@ class TransactionRepository:
         if params.date_to:
             clauses.append(WalletTransaction.date <= params.date_to)
         if params.q and params.q.strip():
-            clauses.append(WalletTransaction.label.ilike(f"%{params.q.strip()}%"))
+            term = f"%{params.q.strip()}%"
+            clauses.append(or_(WalletTransaction.label.ilike(term), WalletTransaction.bank_communication.ilike(term),
+                               WalletTransaction.counterparty_iban.ilike(term.replace(" ", ""))))
         if params.origin == "recurring":
             clauses.append(WalletTransaction.recurrence_id.is_not(None))
         elif params.origin == "manual":
