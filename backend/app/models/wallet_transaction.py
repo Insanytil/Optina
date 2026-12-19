@@ -22,6 +22,8 @@ class TransactionType(StrEnum):
 class TransactionKind(StrEnum):
     STANDARD = "standard"
     OPENING_BALANCE = "opening_balance"
+    # One leg of a move between two of the user's wallets: changes balances, not statistics.
+    TRANSFER = "transfer"
 
 
 class WalletTransaction(BaseEntity):
@@ -32,7 +34,11 @@ class WalletTransaction(BaseEntity):
         ForeignKeyConstraint(["recurrence_id", "user_id"], ["recurrences.id", "recurrences.user_id"], name="fk_wallet_transactions_recurrence_owner", ondelete="RESTRICT"),
         CheckConstraint("amount > 0 AND amount <> 'NaN'::numeric", name="positive_amount"),
         CheckConstraint("type IN ('expense', 'income')", name="valid_type"),
-        CheckConstraint("kind IN ('standard', 'opening_balance')", name="valid_kind"),
+        CheckConstraint("kind IN ('standard', 'opening_balance', 'transfer')", name="valid_kind"),
+        ForeignKeyConstraint(["counterpart_wallet_id", "user_id"], ["wallets.id", "wallets.user_id"], name="fk_wallet_transactions_counterpart_owner", ondelete="RESTRICT"),
+        CheckConstraint("(kind = 'transfer') = (transfer_id IS NOT NULL AND counterpart_wallet_id IS NOT NULL)", name="transfer_legs"),
+        CheckConstraint("counterpart_wallet_id IS NULL OR counterpart_wallet_id <> wallet_id", name="transfer_other_wallet"),
+        Index("uq_wallet_transactions_transfer_leg", "transfer_id", "type", unique=True, postgresql_where=text("transfer_id IS NOT NULL")),
         # Imported bank entries may wait without a category ("À classer").
         CheckConstraint("kind = 'standard' OR category_id IS NULL", name="category_kind"),
         ForeignKeyConstraint(["bank_account_id"], ["bank_accounts.id"], name="fk_wallet_transactions_bank_account", ondelete="SET NULL"),
@@ -59,6 +65,9 @@ class WalletTransaction(BaseEntity):
     # As sent by the bank; read-only, used by search and rules.
     bank_communication: Mapped[str | None] = mapped_column(Text, nullable=True)
     counterparty_iban: Mapped[str | None] = mapped_column(String(34), nullable=True)
+    # Both legs of a transfer share `transfer_id`; each knows the other leg's wallet.
+    transfer_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    counterpart_wallet_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     # Imported next to several look-alikes: the user decides.
     possible_duplicate: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
 

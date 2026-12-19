@@ -14,6 +14,9 @@ from app.modules.transaction.schemas import TransactionCreate, TransactionListPa
 from app.modules.wallet.repository.wallet_repository import WalletRepository
 
 
+TRANSFER_LEG = "Ce mouvement fait partie d'un virement : modifiez le virement."
+
+
 def signed_amount(type: str, amount: Decimal) -> Decimal:
     return amount if type == TransactionType.INCOME else -amount
 
@@ -80,6 +83,8 @@ class TransactionService:
             transaction = await self.repository.get_by_id(user_id=user_id, transaction_id=transaction_id, for_update=True)
             if transaction is None:
                 raise TransactionNotFoundError()
+            if transaction.kind == TransactionKind.TRANSFER:
+                raise TransactionValidationError(TRANSFER_LEG)
             if getattr(transaction, "bank_ref", None) and (payload.amount, payload.date, payload.type, payload.wallet_id) != (
                     transaction.amount, transaction.date, transaction.type, transaction.wallet_id):
                 raise TransactionValidationError("Ce mouvement vient de la banque : son montant, sa date, son type et son portefeuille ne peuvent pas changer.")
@@ -116,6 +121,8 @@ class TransactionService:
             transaction = await self.repository.get_by_id(user_id=user_id, transaction_id=transaction_id, for_update=True)
             if transaction is None:
                 raise TransactionNotFoundError()
+            if transaction.kind == TransactionKind.TRANSFER:
+                raise TransactionValidationError(TRANSFER_LEG)
             await self._lock_wallets(user_id, [transaction.wallet_id])
             await self.wallets.adjust_balance(user_id=user_id, wallet_id=transaction.wallet_id, amount=-signed_amount(transaction.type, transaction.amount))
             if getattr(transaction, "bank_ref", None) and transaction.bank_account_id:

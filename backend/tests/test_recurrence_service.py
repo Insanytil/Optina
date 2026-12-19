@@ -76,7 +76,7 @@ class GenerationTests(unittest.IsolatedAsyncioTestCase):
 
 class ForecastTests(unittest.TestCase):
     def event(self, day, type, amount):
-        return dict(recurrence_id=uuid4(), label='Test', type=type, amount=Decimal(amount), scheduled_date=date(2026,1,day), date=date(2026,1,day))
+        return dict(recurrence_id=uuid4(), wallet_id=uuid4(), label='Test', type=type, amount=Decimal(amount), scheduled_date=date(2026,1,day), date=date(2026,1,day))
 
     def test_temporary_shortfall_even_with_positive_monthly_net(self):
         result = build_forecast(date(2026,1,1),date(2026,2,28),Decimal('100'),[

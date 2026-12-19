@@ -11,6 +11,7 @@ from app.modules.recurrence.worker import lifespan
 
 from app.modules.budget.router import router as budget_router
 from app.modules.banking.router import router as banking_router
+from app.modules.transfer.router import router as transfer_router
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(budget_router)
@@ -22,4 +23,5 @@ app.include_router(wallet_overview_router)
 app.include_router(wallet_router)
 app.include_router(category_router)
 app.include_router(transaction_router)
+app.include_router(transfer_router)
 

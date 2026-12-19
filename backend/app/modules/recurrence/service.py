@@ -142,16 +142,23 @@ class RecurrenceService:
         return response
 
     async def forecast(self, user_id, wallet_id, months: int):
+        """Projected balance of one wallet, or of all the user's wallets when `wallet_id` is None."""
         # Read one consistent snapshot with respect to recurring generation and
-        # transaction writes, all of which lock this wallet before adjusting it.
-        wallets = await WalletRepository(self.db).lock_many(user_id=user_id, wallet_ids=[wallet_id])
-        if not wallets:
-            raise HTTPException(404, "Portefeuille introuvable.")
+        # transaction writes, all of which lock the wallets they adjust.
+        repository = WalletRepository(self.db)
+        if wallet_id is None:
+            ids = list(await self.db.scalars(select(Wallet.id).where(Wallet.user_id == user_id)))
+            wallets = await repository.lock_many(user_id=user_id, wallet_ids=ids) if ids else []
+        else:
+            wallets = await repository.lock_many(user_id=user_id, wallet_ids=[wallet_id])
+            if not wallets:
+                raise HTTPException(404, "Portefeuille introuvable.")
         today = await business_today(self.db)
         y, m = divmod(today.year * 12 + today.month - 1 + months - 1, 12)
         end = date(y, m + 1, monthrange(y, m + 1)[1])
         events = await self.upcoming_events(await self.repository.list_for_user(user_id, wallet_id), today, end)
-        response = build_forecast(today, end, wallets[0].balance, events)
+        balance = sum((wallet.balance for wallet in wallets), Decimal(0))
+        response = build_forecast(today, end, balance, events)
         await self.db.commit()  # Release the read lock promptly.
         return response
 
