@@ -3,7 +3,6 @@ import { addDays, signedCents } from '../forecasts/forecast-model'
 import type { ForecastOccurrence } from '../forecasts/forecast-model'
 
 export type CalendarOccurrence = ForecastOccurrence & {
-  wallet_id?: string
   wallet_name?: string
 }
 
@@ -117,9 +116,7 @@ export const filterByWallets = (
 ) =>
   hidden.length === 0
     ? occurrences
-    : occurrences.filter(
-        (occurrence) => !hidden.includes(occurrence.wallet_id ?? ''),
-      )
+    : occurrences.filter((occurrence) => !hidden.includes(occurrence.wallet_id))
 
 export function buildLegend(
   wallets: WalletOption[],

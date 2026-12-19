@@ -10,6 +10,7 @@ import {
 import { currentMonthPeriod, validPeriod } from '@/features/wallets/period'
 import { PeriodPicker } from '@/features/wallets/period-picker'
 import { WalletTransactions } from '@/features/wallets/wallet-transactions'
+import { TransferButton } from '@/features/transfers/transfer-dialogs'
 
 interface TransactionsSearch {
   walletId?: string
@@ -88,18 +89,21 @@ function TransactionsPage() {
                 ))}
               </select>
             </div>
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/wallets/$walletId"
-                  params={{ walletId: wallet.id }}
-                />
-              }
-            >
-              Voir le tableau de bord
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <TransferButton walletId={wallet.id} />
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/wallets/$walletId"
+                    params={{ walletId: wallet.id }}
+                  />
+                }
+              >
+                Voir le tableau de bord
+              </Button>
+            </div>
           </div>
           <PeriodPicker value={period} onChange={setPeriod} />
           {validPeriod(period) && (

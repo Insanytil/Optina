@@ -18,6 +18,8 @@ transaction ») et en-tête de la page Transactions (à côté de « Voir le tab
 ```
 
 - Variante `outline`, icône `ArrowLeftRight`.
+- Dans la barre du tableau de bord, déjà chargée, le bouton n'affiche que l'icône
+  (infobulle et nom accessible « Nouveau virement ») jusqu'aux très grands écrans (`2xl`).
 - Sur mobile (tableau de bord), le bouton apparaît dans la barre d'outils mobile, le bouton
   rond flottant reste réservé à « Ajouter une transaction ».
 

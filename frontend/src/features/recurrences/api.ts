@@ -35,6 +35,7 @@ export interface Forecast {
   }[]
   occurrences: {
     recurrence_id: string
+    wallet_id: string
     label: string
     type: 'income' | 'expense'
     amount: string
@@ -61,13 +62,15 @@ export function frequencyLabel(rule: RecurrenceValues) {
 }
 export const listRecurrences = (walletId: string, signal?: AbortSignal) =>
   api<Recurrence[]>(`/recurrences?wallet_id=${walletId}`, { signal })
+/** Every wallet at once: the consolidated forecast. */
+export const ALL_WALLETS = 'all'
 export const forecastRecurrences = (
   walletId: string,
   months: number,
   signal?: AbortSignal,
 ) =>
   api<Forecast>(
-    `/recurrences/forecast?wallet_id=${walletId}&months=${months}`,
+    `/recurrences/forecast?${walletId === ALL_WALLETS ? '' : `wallet_id=${walletId}&`}months=${months}`,
     { signal },
   )
 export const saveRecurrence = (values: RecurrenceValues, id?: string) =>

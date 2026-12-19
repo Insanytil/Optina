@@ -6,6 +6,7 @@ import {
 } from '@/components/ui/accordion'
 import { Badge } from '@/components/ui/badge'
 import { cn } from 'cn'
+import type { Wallet } from '@/features/wallets/api'
 import type { ForecastMonth, ForecastOccurrence } from './forecast-model'
 import { signedCents } from './forecast-model'
 import {
@@ -28,7 +29,11 @@ function OccurrenceRow({
   occurrence,
   selected,
   onSelect,
-}: { occurrence: ForecastOccurrence } & SelectionProps) {
+  wallet,
+}: {
+  occurrence: ForecastOccurrence
+  wallet?: Wallet
+} & SelectionProps) {
   const amount = signedCents(occurrence)
   const late = occurrence.date !== occurrence.scheduled_date
   const isSelected =
@@ -51,6 +56,16 @@ function OccurrenceRow({
           </span>
           <span className="min-w-0">
             {occurrence.label}
+            {wallet && (
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ background: wallet.color }}
+                />
+                {wallet.name}
+              </span>
+            )}
             {late && (
               <span className="block text-xs text-muted-foreground">
                 En retard, prévue le {formatDate(occurrence.scheduled_date)}
@@ -71,7 +86,8 @@ export function UpcomingByMonth({
   months,
   selected,
   onSelect,
-}: { months: ForecastMonth[] } & SelectionProps) {
+  wallets,
+}: { months: ForecastMonth[]; wallets?: Wallet[] } & SelectionProps) {
   const withOccurrences = months.filter((month) => month.occurrences.length > 0)
   return (
     <Accordion
@@ -92,6 +108,9 @@ export function UpcomingByMonth({
                 <OccurrenceRow
                   key={occurrenceKey(occurrence)}
                   occurrence={occurrence}
+                  wallet={wallets?.find(
+                    (item) => item.id === occurrence.wallet_id,
+                  )}
                   selected={selected}
                   onSelect={onSelect}
                 />
