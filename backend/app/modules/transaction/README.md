@@ -10,7 +10,11 @@ inclut ses descendants par défaut ; `include_subcategories=false` désactive ce
 catégorie et doivent être exclus des statistiques de dépenses/rentrées en filtrant
 `kind=standard`. Ils sont générés à la création d'un portefeuille non nul et peuvent
 être corrigés ou supprimés dans la page Transactions. Ils ne changent pas de
-portefeuille. Aucun transfert entre portefeuilles n'est exposé.
+portefeuille.
+
+`kind=transfer` désigne une jambe de virement entre deux portefeuilles (voir
+`app/modules/transfer/README.md`). Comme les soldes initiaux, les virements sont
+exclus des statistiques ; ils ne se modifient que par `/transfers`.
 
 La migration enregistre les soldes existants comme mouvements d'ouverture sans
 les ajouter une seconde fois aux soldes. Une ouverture nulle n'ajoute pas de ligne.
@@ -24,7 +28,8 @@ Les références composites garantissent aussi en base que portefeuille et caté
 appartiennent au propriétaire du mouvement. Les suppressions de portefeuilles et
 catégories référencés sont refusées, sans cascade sur l'historique.
 
-API : GET/POST `/transactions`, GET/PATCH/DELETE `/transactions/{id}`.
+API : GET/POST `/transactions`, GET/PATCH/DELETE `/transactions/{id}`,
+GET `/transactions/export` (CSV `;`, UTF-8 avec BOM, mêmes filtres, 50 000 lignes au plus).
 Les écritures exigent la session et le header CSRF existants.
 Filtres : wallet_id, category_id, include_subcategories, type, kind, date_from,
 date_to, page et page_size.

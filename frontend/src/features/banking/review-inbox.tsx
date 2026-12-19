@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Inbox } from 'lucide-react'
+import { ArrowLeftRight, Inbox } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { categoryKeys, loadCategoryTree } from '@/features/categories/api'
 import { CategorySearch } from '@/features/categories/category-search'
 import { saveTransaction, transactionKeys } from '@/features/transactions/api'
 import type { Transaction } from '@/features/transactions/api'
 import { formatBalance, walletKeys } from '@/features/wallets/api'
+import { LinkTransferDialog } from '@/features/transfers/transfer-dialogs'
+import { canBecomeTransfer } from '@/features/transfers/transfer-model'
 import { cn } from 'cn'
 import {
   addRule,
@@ -38,6 +40,7 @@ export function ReviewInbox({ walletId }: { walletId?: string }) {
     name: string
   } | null>(null)
   const [notice, setNotice] = useState('')
+  const [linking, setLinking] = useState<Transaction | null>(null)
   const refresh = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: bankKeys.all }),
@@ -190,22 +193,44 @@ export function ReviewInbox({ walletId }: { walletId?: string }) {
                 </Button>
               </div>
             ) : (
-              <div className="sm:ml-15 sm:max-w-72">
-                <CategorySearch
-                  id={`inbox-category-${t.id}`}
-                  value=""
-                  disabled={classify.isPending}
-                  placeholder="Choisir une catégorie"
-                  categories={categories.data ?? []}
-                  onChange={(categoryId) => {
-                    if (categoryId) classify.mutate({ t, categoryId })
-                  }}
-                />
+              <div className="flex flex-wrap items-center gap-2 sm:ml-15">
+                <div className="w-full sm:w-72">
+                  <CategorySearch
+                    id={`inbox-category-${t.id}`}
+                    value=""
+                    disabled={classify.isPending}
+                    placeholder="Choisir une catégorie"
+                    categories={categories.data ?? []}
+                    onChange={(categoryId) => {
+                      if (categoryId) classify.mutate({ t, categoryId })
+                    }}
+                  />
+                </div>
+                {canBecomeTransfer(t) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setLinking(t)}
+                  >
+                    <ArrowLeftRight aria-hidden="true" />
+                    C’est un virement
+                  </Button>
+                )}
               </div>
             )}
           </li>
         ))}
       </ul>
+      {linking && (
+        <LinkTransferDialog
+          transaction={linking}
+          onClose={() => setLinking(null)}
+          onLinked={() => {
+            setLinking(null)
+            setNotice('Le mouvement est devenu un virement.')
+          }}
+        />
+      )}
     </section>
   )
 }

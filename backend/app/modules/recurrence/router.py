@@ -33,7 +33,7 @@ async def list_rules(user: CurrentUser, service: Service, wallet_id: uuid.UUID |
 
 
 @router.get("/forecast", response_model=ForecastResponse)
-async def forecast(user: CurrentUser, service: Service, wallet_id: uuid.UUID, months: Annotated[int, Query(ge=1, le=12)] = 3):
+async def forecast(user: CurrentUser, service: Service, wallet_id: uuid.UUID | None = None, months: Annotated[int, Query(ge=1, le=12)] = 3):
     return await service.forecast(user.id, wallet_id, months)
 
 

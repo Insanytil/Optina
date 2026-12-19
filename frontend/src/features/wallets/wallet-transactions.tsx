@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Pencil, Repeat, Search, Trash2, X } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  Download,
+  Pencil,
+  Repeat,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -20,9 +28,12 @@ import { categoryKeys, loadCategoryTree } from '@/features/categories/api'
 import type { Category } from '@/features/categories/api'
 import { CategorySearch } from '@/features/categories/category-search'
 import {
+  exportTransactionsUrl,
   formatIban,
   listTransactions,
+  loadWalletOptions,
   transactionKeys,
+  walletOptionsKey,
 } from '@/features/transactions/api'
 import type {
   Transaction,
@@ -30,6 +41,19 @@ import type {
 } from '@/features/transactions/api'
 import { DeleteTransactionDialog } from '@/features/transactions/delete-transaction-dialog'
 import { TransactionForm } from '@/features/transactions/transaction-form'
+import {
+  DeleteTransferDialog,
+  EditTransferDialog,
+  LinkTransferDialog,
+} from '@/features/transfers/transfer-dialogs'
+import {
+  canBecomeTransfer,
+  isTransfer,
+  movementFilterParams,
+  transferSubtitle,
+  transferTypeLabel,
+} from '@/features/transfers/transfer-model'
+import type { MovementFilter } from '@/features/transfers/transfer-model'
 import { cn } from 'cn'
 import { formatBalance } from './api'
 import type { Wallet } from './api'
@@ -82,12 +106,13 @@ export function WalletTransactions({
   const [search, setSearch] = useState('')
   const [q, setQ] = useState('')
   const [categoryId, setCategoryId] = useState('')
-  const [type, setType] = useState('')
+  const [type, setType] = useState<MovementFilter>('')
   const [origin, setOrigin] = useState<'all' | 'recurring' | 'manual'>('all')
   const [uncategorized, setUncategorized] = useState(false)
   const [selected, setSelected] = useState<Transaction | null>(null)
   const [editor, setEditor] = useState<Transaction | null>(null)
   const [deleting, setDeleting] = useState<Transaction | null>(null)
+  const [linking, setLinking] = useState<Transaction | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
@@ -110,13 +135,27 @@ export function WalletTransactions({
     () => categoryColors(categories.data ?? []),
     [categories.data],
   )
+  const wallets = useQuery({
+    queryKey: walletOptionsKey,
+    queryFn: ({ signal }) => loadWalletOptions(signal),
+  })
+  const walletName = (id: string) =>
+    wallets.data?.find((item) => item.id === id)?.name ?? ''
+  /** Under the label: category, opening balance, or the transfer's other side. */
+  const subtitle = (t: Transaction) =>
+    t.kind === 'opening_balance'
+      ? 'Solde initial'
+      : isTransfer(t)
+        ? transferSubtitle(t, walletName)
+        : t.category_id
+          ? (names.get(t.category_id) ?? '…')
+          : 'Sans catégorie'
 
   const filters: TransactionFilters = {
     wallet_id: wallet.id,
     ...period,
     category_id: categoryId,
-    type,
-    kind: '',
+    ...movementFilterParams(type),
     include_subcategories: true,
     q,
     origin,
@@ -204,11 +243,12 @@ export function WalletTransactions({
           aria-label="Type"
           className={cn(chipClass, type && 'border-primary')}
           value={type}
-          onChange={(event) => setType(event.target.value)}
+          onChange={(event) => setType(event.target.value as MovementFilter)}
         >
-          <option value="">Dépenses et rentrées</option>
+          <option value="">Tous les mouvements</option>
           <option value="expense">Dépenses</option>
           <option value="income">Rentrées</option>
+          <option value="transfer">Virements</option>
         </select>
         <select
           id="wallet-origin-filter"
@@ -303,25 +343,28 @@ export function WalletTransactions({
                         )}
                         onClick={() => setSelected(item)}
                       >
-                        <span
-                          aria-hidden="true"
-                          className="size-2.5 shrink-0 rounded-full"
-                          style={{
-                            background: item.category_id
-                              ? colors.get(item.category_id)
-                              : 'var(--muted-foreground)',
-                          }}
-                        />
+                        {isTransfer(item) ? (
+                          <ArrowLeftRight
+                            aria-hidden="true"
+                            className="size-2.5 shrink-0 scale-150 text-muted-foreground"
+                          />
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className="size-2.5 shrink-0 rounded-full"
+                            style={{
+                              background: item.category_id
+                                ? colors.get(item.category_id)
+                                : 'var(--muted-foreground)',
+                            }}
+                          />
+                        )}
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">
                             {item.label}
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">
-                            {item.kind === 'opening_balance'
-                              ? 'Solde initial'
-                              : item.category_id
-                                ? (names.get(item.category_id) ?? '…')
-                                : 'Sans catégorie'}
+                            {subtitle(item)}
                           </span>
                         </span>
                         {item.recurrence_id && (
@@ -333,8 +376,10 @@ export function WalletTransactions({
                         <span
                           className={cn(
                             'shrink-0 text-sm font-medium tabular-nums',
-                            item.type === 'income' &&
-                              'text-emerald-600 dark:text-emerald-400',
+                            isTransfer(item)
+                              ? 'text-muted-foreground'
+                              : item.type === 'income' &&
+                                  'text-emerald-600 dark:text-emerald-400',
                           )}
                         >
                           {signed(item)}
@@ -364,6 +409,22 @@ export function WalletTransactions({
             {first.pagination.total} mouvement
             {first.pagination.total > 1 ? 's' : ''}
             {filtered ? ' filtrés' : ''}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-2 h-6 px-2"
+              nativeButton={false}
+              render={
+                <a
+                  href={exportTransactionsUrl(filters)}
+                  download
+                  aria-label="Exporter ces mouvements en CSV"
+                />
+              }
+            >
+              <Download aria-hidden="true" />
+              Exporter
+            </Button>
           </span>
           {first.net !== undefined && (
             <span
@@ -405,31 +466,62 @@ export function WalletTransactions({
                 <p
                   className={cn(
                     'text-3xl font-semibold tabular-nums',
-                    current.type === 'income' &&
-                      'text-emerald-600 dark:text-emerald-400',
+                    isTransfer(current)
+                      ? 'text-muted-foreground'
+                      : current.type === 'income' &&
+                          'text-emerald-600 dark:text-emerald-400',
                   )}
                 >
                   {signed(current)}
                   <span className="ml-1 text-lg text-muted-foreground">€</span>
                 </p>
                 <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
-                  <dt className="text-muted-foreground">Catégorie</dt>
-                  <dd className="flex items-center gap-2">
-                    {current.category_id && (
-                      <span
-                        aria-hidden="true"
-                        className="size-2.5 rounded-full"
-                        style={{ background: colors.get(current.category_id) }}
-                      />
-                    )}
-                    {current.kind === 'opening_balance'
-                      ? 'Solde initial'
-                      : current.category_id
-                        ? names.get(current.category_id)
-                        : 'Sans catégorie'}
-                  </dd>
-                  <dt className="text-muted-foreground">Type</dt>
-                  <dd>{current.type === 'income' ? 'Rentrée' : 'Dépense'}</dd>
+                  {isTransfer(current) ? (
+                    <>
+                      <dt className="text-muted-foreground">Type</dt>
+                      <dd>{transferTypeLabel(current)}</dd>
+                      <dt className="text-muted-foreground">De</dt>
+                      <dd>
+                        {walletName(
+                          current.type === 'expense'
+                            ? current.wallet_id
+                            : (current.counterpart_wallet_id ?? ''),
+                        )}
+                      </dd>
+                      <dt className="text-muted-foreground">Vers</dt>
+                      <dd>
+                        {walletName(
+                          current.type === 'income'
+                            ? current.wallet_id
+                            : (current.counterpart_wallet_id ?? ''),
+                        )}
+                      </dd>
+                    </>
+                  ) : (
+                    <>
+                      <dt className="text-muted-foreground">Catégorie</dt>
+                      <dd className="flex items-center gap-2">
+                        {current.category_id && (
+                          <span
+                            aria-hidden="true"
+                            className="size-2.5 rounded-full"
+                            style={{
+                              background: colors.get(current.category_id),
+                            }}
+                          />
+                        )}
+                        {current.kind === 'opening_balance'
+                          ? 'Solde initial'
+                          : current.category_id
+                            ? names.get(current.category_id)
+                            : 'Sans catégorie'}
+                      </dd>
+                      <dt className="text-muted-foreground">Type</dt>
+                      <dd>
+                        {current.type === 'income' ? 'Rentrée' : 'Dépense'}
+                      </dd>
+                    </>
+                  )}
                   <dt className="text-muted-foreground">Origine</dt>
                   <dd>
                     {current.recurrence_id
@@ -461,17 +553,25 @@ export function WalletTransactions({
                     </>
                   )}
                 </dl>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {canBecomeTransfer(current) && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setLinking(current)}
+                    >
+                      <ArrowLeftRight aria-hidden="true" />
+                      C’est un virement
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     disabled={
-                      !categories.isSuccess &&
-                      current.kind !== 'opening_balance'
+                      !categories.isSuccess && current.kind === 'standard'
                     }
                     onClick={() => setEditor(current)}
                   >
                     <Pencil aria-hidden="true" />
-                    Modifier
+                    {isTransfer(current) ? 'Modifier le virement' : 'Modifier'}
                   </Button>
                   <Button
                     variant="outline"
@@ -479,7 +579,9 @@ export function WalletTransactions({
                     onClick={() => setDeleting(current)}
                   >
                     <Trash2 aria-hidden="true" />
-                    Supprimer
+                    {isTransfer(current)
+                      ? 'Supprimer le virement'
+                      : 'Supprimer'}
                   </Button>
                 </div>
               </div>
@@ -488,8 +590,18 @@ export function WalletTransactions({
         </SheetContent>
       </Sheet>
 
+      {editor && isTransfer(editor) && editor.transfer_id && (
+        <EditTransferDialog
+          transferId={editor.transfer_id}
+          onClose={() => setEditor(null)}
+          onSaved={() => {
+            setEditor(null)
+            setNotice('Le virement a été enregistré.')
+          }}
+        />
+      )}
       <Dialog
-        open={editor !== null}
+        open={editor !== null && !isTransfer(editor)}
         onOpenChange={(open) => {
           if (!open && !busy) setEditor(null)
         }}
@@ -530,7 +642,30 @@ export function WalletTransactions({
             )}
         </DialogContent>
       </Dialog>
-      {deleting && (
+      {linking && (
+        <LinkTransferDialog
+          transaction={linking}
+          onClose={() => setLinking(null)}
+          onLinked={() => {
+            setLinking(null)
+            setSelected(null)
+            setNotice('Le mouvement est devenu un virement.')
+          }}
+        />
+      )}
+      {deleting && isTransfer(deleting) && (
+        <DeleteTransferDialog
+          leg={deleting}
+          walletName={walletName}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setDeleting(null)
+            setSelected(null)
+            setNotice('Le virement a été supprimé.')
+          }}
+        />
+      )}
+      {deleting && !isTransfer(deleting) && (
         <DeleteTransactionDialog
           transaction={deleting}
           onClose={() => setDeleting(null)}

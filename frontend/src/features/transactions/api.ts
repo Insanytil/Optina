@@ -8,7 +8,7 @@ export interface Transaction {
   wallet_id: string
   category_id: string | null
   type: TransactionType
-  kind: 'standard' | 'opening_balance'
+  kind: 'standard' | 'opening_balance' | 'transfer'
   amount: string
   date: string
   label: string
@@ -21,6 +21,10 @@ export interface Transaction {
   /** As sent by the bank (read-only). */
   bank_communication?: string | null
   counterparty_iban?: string | null
+  /** Transfer legs share this id. */
+  transfer_id?: string | null
+  /** Wallet of the other leg of a transfer. */
+  counterpart_wallet_id?: string | null
 }
 
 /** "BE71096123456769" → "BE71 0961 2345 6769". */
@@ -79,6 +83,15 @@ export function listTransactions(
     if (value !== '') query.set(key, String(value))
   return api<TransactionPage>(`/transactions?${query}`, { signal })
 }
+function filterQuery(filters: TransactionFilters) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters))
+    if (value !== '' && value !== undefined) query.set(key, String(value))
+  return query
+}
+/** Direct download link: every movement matching the filters, as CSV. */
+export const exportTransactionsUrl = (filters: TransactionFilters) =>
+  `/api/transactions/export?${filterQuery(filters)}`
 export function saveTransaction(values: TransactionValues, id?: string) {
   return api<Transaction>(id ? `/transactions/${id}` : '/transactions', {
     method: id ? 'PATCH' : 'POST',

@@ -27,6 +27,7 @@ import {
 import type { WalletSummary } from './api'
 import { BalanceChart } from './balance-chart'
 import { CategoryDrilldownChart } from './category-drilldown-chart'
+import { TransferButton } from '@/features/transfers/transfer-dialogs'
 import { CreateTransactionButton } from './create-transaction-button'
 import { MonthPicker, monthName } from './month-picker'
 import {
@@ -232,11 +233,14 @@ export function WalletDashboard({ walletId }: { walletId: string }) {
 
         <WalletBankStrip walletId={walletId} />
 
-        <MonthPicker
-          value={period}
-          onChange={choosePeriod}
-          className="lg:hidden"
-        />
+        <div className="flex gap-2 lg:hidden">
+          <MonthPicker
+            value={period}
+            onChange={choosePeriod}
+            className="min-w-0 flex-1"
+          />
+          {data && <TransferButton walletId={data.wallet.id} />}
+        </div>
 
         {data && valid && (
           <Indicators
@@ -279,6 +283,7 @@ export function WalletDashboard({ walletId }: { walletId: string }) {
               onChange={choosePeriod}
               className="w-60"
             />
+            {data && <TransferButton walletId={data.wallet.id} compact />}
             {data && <CreateTransactionButton wallet={data.wallet} />}
           </div>
         </div>

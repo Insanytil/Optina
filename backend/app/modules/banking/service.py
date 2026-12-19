@@ -272,7 +272,8 @@ class BankingService:
                           exclude: uuid.UUID | None = None) -> list[WalletTransaction]:
         query = select(WalletTransaction).where(
             WalletTransaction.wallet_id == wallet_id, WalletTransaction.bank_ref.is_(None),
-            WalletTransaction.kind == TransactionKind.STANDARD, WalletTransaction.type == type,
+            # A transfer leg entered by hand is matched with its bank entry like any movement.
+            WalletTransaction.kind.in_((TransactionKind.STANDARD, TransactionKind.TRANSFER)), WalletTransaction.type == type,
             WalletTransaction.amount == amount,
             WalletTransaction.date.between(when - timedelta(days=MATCH_DAYS), when + timedelta(days=MATCH_DAYS)))
         if exclude:
@@ -299,7 +300,8 @@ class BankingService:
         """The imported entry was a duplicate of `into`: keep `into`, give it the bank data."""
         imported = await self._transaction(user_id, transaction_id)
         target = await self._transaction(user_id, into)
-        if not imported.bank_ref or target.bank_ref or target.wallet_id != imported.wallet_id or target.type != imported.type:
+        if not imported.bank_ref or target.bank_ref or target.wallet_id != imported.wallet_id or target.type != imported.type \
+                or (target.kind == TransactionKind.TRANSFER and target.amount != imported.amount):
             raise BankingError(409, "Ces deux mouvements ne peuvent pas être fusionnés.")
         await self.wallets.lock_many(user_id=user_id, wallet_ids=[target.wallet_id])
         await self.wallets.adjust_balance(user_id=user_id, wallet_id=target.wallet_id,

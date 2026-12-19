@@ -12,6 +12,7 @@ import {
   loadWalletOptions,
   walletOptionsKey,
 } from '@/features/transactions/api'
+import { ALL_WALLETS } from '@/features/recurrences/api'
 
 interface ForecastSearch {
   walletId?: string
@@ -22,7 +23,8 @@ export const Route = createFileRoute('/_protected/forecasts')({
   validateSearch: (search: Record<string, unknown>): ForecastSearch => ({
     walletId:
       typeof search.walletId === 'string' &&
-      /^[0-9a-f-]{36}$/i.test(search.walletId)
+      (search.walletId === ALL_WALLETS ||
+        /^[0-9a-f-]{36}$/i.test(search.walletId))
         ? search.walletId
         : undefined,
     months: parseHorizon(search.months),
@@ -37,9 +39,14 @@ function ForecastsPage() {
     queryKey: walletOptionsKey,
     queryFn: ({ signal }) => loadWalletOptions(signal),
   })
+  // With several wallets, the consolidated view comes first.
   const walletId =
-    wallets.data?.find((wallet) => wallet.id === search.walletId)?.id ??
-    wallets.data?.[0]?.id
+    search.walletId === ALL_WALLETS && wallets.data?.length
+      ? ALL_WALLETS
+      : (wallets.data?.find((wallet) => wallet.id === search.walletId)?.id ??
+        (wallets.data && wallets.data.length > 1
+          ? ALL_WALLETS
+          : wallets.data?.[0]?.id))
   const months = search.months ?? DEFAULT_HORIZON
   const update = (patch: ForecastSearch) =>
     void navigate({
@@ -77,7 +84,12 @@ function ForecastsPage() {
         onWalletChange={(id) => update({ walletId: id })}
         onMonthsChange={(value) => update({ months: value })}
       />
-      <ForecastView key={walletId} walletId={walletId} months={months} />
+      <ForecastView
+        key={walletId}
+        walletId={walletId}
+        months={months}
+        wallets={walletId === ALL_WALLETS ? wallets.data : undefined}
+      />
     </section>
   )
 }

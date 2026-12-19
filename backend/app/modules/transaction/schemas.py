@@ -57,6 +57,9 @@ class TransactionResponse(BaseModel):
     possible_duplicate: bool = False
     bank_communication: str | None = None
     counterparty_iban: str | None = None
+    # Transfer legs: shared id, and the wallet of the other leg.
+    transfer_id: uuid.UUID | None = None
+    counterpart_wallet_id: uuid.UUID | None = None
 
 
 class TransactionListParams(PagePaginationParams):

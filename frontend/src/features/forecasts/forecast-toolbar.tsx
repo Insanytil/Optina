@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Wallet } from '@/features/wallets/api'
+import { ALL_WALLETS } from '@/features/recurrences/api'
 import { FORECAST_HORIZONS, parseHorizon } from './forecast-model'
 import type { ForecastHorizon } from './forecast-model'
 
@@ -29,6 +30,11 @@ export function ForecastToolbar({
         value={walletId}
         onChange={(event) => onWalletChange(event.target.value)}
       >
+        {wallets.length > 1 && (
+          <NativeSelectOption value={ALL_WALLETS}>
+            Tous les portefeuilles
+          </NativeSelectOption>
+        )}
         {wallets.map((wallet) => (
           <NativeSelectOption key={wallet.id} value={wallet.id}>
             {wallet.name}
@@ -54,7 +60,14 @@ export function ForecastToolbar({
       <Button
         variant="outline"
         nativeButton={false}
-        render={<Link to="/recurrences" search={{ walletId }} />}
+        render={
+          <Link
+            to="/recurrences"
+            search={{
+              walletId: walletId === ALL_WALLETS ? undefined : walletId,
+            }}
+          />
+        }
       >
         Gérer les récurrences
       </Button>

@@ -20,6 +20,8 @@ import { MonthlyChart } from './monthly-chart'
 import { MonthlyTable } from './monthly-table'
 import { UpcomingByMonth } from './upcoming-by-month'
 import { useForecast } from './use-forecast'
+import { ALL_WALLETS } from '@/features/recurrences/api'
+import type { Wallet } from '@/features/wallets/api'
 
 function ForecastSkeleton() {
   return (
@@ -53,7 +55,14 @@ function NoOccurrences({ walletId }: { walletId: string }) {
         <Button
           variant="outline"
           nativeButton={false}
-          render={<Link to="/recurrences" search={{ walletId }} />}
+          render={
+            <Link
+              to="/recurrences"
+              search={{
+                walletId: walletId === ALL_WALLETS ? undefined : walletId,
+              }}
+            />
+          }
         >
           Créer une récurrence
         </Button>
@@ -65,9 +74,12 @@ function NoOccurrences({ walletId }: { walletId: string }) {
 export function ForecastView({
   walletId,
   months,
+  wallets,
 }: {
   walletId: string
   months: ForecastHorizon
+  /** Consolidated view: shows each occurrence's wallet. */
+  wallets?: Wallet[]
 }) {
   const { view, isPending, isError, error, refetch } = useForecast(
     walletId,
@@ -123,6 +135,7 @@ export function ForecastView({
               <CardContent className="min-h-0 flex-1 overflow-y-auto">
                 <UpcomingByMonth
                   months={monthViews}
+                  wallets={wallets}
                   selected={selected}
                   onSelect={setSelected}
                 />

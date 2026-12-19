@@ -58,6 +58,7 @@ class ForecastMonth(BaseModel):
 
 class ForecastOccurrence(BaseModel):
     recurrence_id: uuid.UUID
+    wallet_id: uuid.UUID
     label: str
     type: TransactionType
     amount: Decimal
