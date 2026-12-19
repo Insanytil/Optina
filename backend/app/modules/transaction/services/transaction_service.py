@@ -5,6 +5,7 @@ from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import PagePaginationMeta
+from app.models.bank import BankIgnoredEntry
 from app.models.wallet_transaction import TransactionKind, TransactionType
 from app.modules.category.repository.category_repository import CategoryRepository
 from app.modules.transaction.exceptions import TransactionNotFoundError, TransactionValidationError
@@ -79,6 +80,9 @@ class TransactionService:
             transaction = await self.repository.get_by_id(user_id=user_id, transaction_id=transaction_id, for_update=True)
             if transaction is None:
                 raise TransactionNotFoundError()
+            if getattr(transaction, "bank_ref", None) and (payload.amount, payload.date, payload.type, payload.wallet_id) != (
+                    transaction.amount, transaction.date, transaction.type, transaction.wallet_id):
+                raise TransactionValidationError("Ce mouvement vient de la banque : son montant, sa date, son type et son portefeuille ne peuvent pas changer.")
             if transaction.kind == TransactionKind.OPENING_BALANCE and payload.wallet_id != transaction.wallet_id:
                 raise TransactionValidationError("Un mouvement d'ouverture doit rester dans son portefeuille d'origine.")
             await self._lock_wallets(user_id, [transaction.wallet_id, payload.wallet_id])
@@ -114,6 +118,9 @@ class TransactionService:
                 raise TransactionNotFoundError()
             await self._lock_wallets(user_id, [transaction.wallet_id])
             await self.wallets.adjust_balance(user_id=user_id, wallet_id=transaction.wallet_id, amount=-signed_amount(transaction.type, transaction.amount))
+            if getattr(transaction, "bank_ref", None) and transaction.bank_account_id:
+                # Remember it so the next sync does not bring it back.
+                self.db.add(BankIgnoredEntry(bank_account_id=transaction.bank_account_id, bank_ref=transaction.bank_ref))
             await self.repository.delete(transaction)
             await self.db.commit()
         except (IntegrityError, DataError):

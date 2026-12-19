@@ -12,6 +12,7 @@ import { walletKeys } from '@/features/wallets/api'
 import type { Category } from '@/features/categories/api'
 import { saveTransaction, transactionKeys } from './api'
 import type { Transaction } from './api'
+import { cn } from 'cn'
 import { localToday, transactionFormSchema } from './form-values'
 import { categoryAvailable } from './category-options'
 
@@ -40,6 +41,8 @@ export function TransactionForm({
   onBusy: (value: boolean) => void
 }) {
   const opening = transaction?.kind === 'opening_balance'
+  // Entries from the bank keep their amount, date and type.
+  const fromBank = !!transaction?.bank_account_id
   const client = useQueryClient()
   const {
     register,
@@ -110,6 +113,12 @@ export function TransactionForm({
       onSubmit={handleSubmit((values) => mutation.mutate(values))}
       aria-busy={mutation.isPending}
     >
+      {fromBank && (
+        <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+          Ce mouvement vient de votre banque : le montant, la date, le type et
+          le portefeuille ne peuvent pas être modifiés.
+        </p>
+      )}
       {opening && (
         <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
           Ce mouvement représente le solde initial du portefeuille. Il est exclu
@@ -137,8 +146,13 @@ export function TransactionForm({
           </Label>
           <select
             id="transaction-type"
-            className={selectClass}
+            className={cn(
+              selectClass,
+              fromBank && 'pointer-events-none opacity-60',
+            )}
             disabled={mutation.isPending}
+            aria-readonly={fromBank || undefined}
+            tabIndex={fromBank ? -1 : undefined}
             {...register('type')}
           >
             <option value="expense">
@@ -157,6 +171,7 @@ export function TransactionForm({
             className="h-10"
             placeholder="0,00"
             disabled={mutation.isPending}
+            readOnly={fromBank}
             aria-invalid={!!errors.amount}
             aria-describedby={described('amount')}
             {...register('amount')}
@@ -166,7 +181,7 @@ export function TransactionForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="transaction-wallet">Portefeuille</Label>
-        {opening || lockedWallet ? (
+        {opening || lockedWallet || fromBank ? (
           <>
             <input
               id="transaction-wallet"
@@ -233,6 +248,7 @@ export function TransactionForm({
         <Input
           id="transaction-date"
           type="date"
+          readOnly={fromBank}
           max={localToday()}
           className="h-10"
           disabled={mutation.isPending}

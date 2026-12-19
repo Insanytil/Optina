@@ -6,6 +6,7 @@ import {
 } from '@/components/ui/sidebar'
 import type { User } from '@/features/auth/session'
 import { AppSidebar } from './app-sidebar'
+import { BankExpiryBanner, useSyncOnOpen } from '@/features/banking/bank-status'
 
 export function AppShell({
   user,
@@ -14,6 +15,7 @@ export function AppShell({
   user: User
   children: ReactNode
 }) {
+  useSyncOnOpen()
   return (
     <SidebarProvider>
       <a
@@ -32,10 +34,10 @@ export function AppShell({
           tabIndex={-1}
           className="flex flex-1 flex-col p-5 outline-none"
         >
+          <BankExpiryBanner />
           {children}
         </div>
       </SidebarInset>
     </SidebarProvider>
   )
 }
-

@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     smtp_port: int = 1025
     smtp_sender_email: str = "no-reply@Optina.local"
 
+    # Enable Banking (PSD2). The private key never leaves the backend.
+    enable_banking_app_id: str = ""
+    enable_banking_key_path: str = "secrets/enable-banking.pem"
+    enable_banking_api_url: str = "https://api.enablebanking.com"
+
     celery_broker_url: str = "redis://127.0.0.1:6379/0"
     celery_result_backend: str = "redis://127.0.0.1:6379/1"
 

@@ -1,4 +1,5 @@
 import unittest
+import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -126,3 +127,16 @@ class TransactionServiceTests(unittest.IsolatedAsyncioTestCase):
                 TransactionCreate(**self.payload(**changes))
         with self.assertRaises(ValidationError):
             TransactionListParams(date_from=date.today(), date_to=date.today() - timedelta(days=1))
+
+
+class UncategorizedFilterTests(unittest.TestCase):
+    def test_uncategorized_keeps_only_standard_entries_without_category(self):
+        from app.modules.transaction.repository.transaction_repository import TransactionRepository
+        from app.modules.transaction.schemas import TransactionListParams
+        repo = TransactionRepository.__new__(TransactionRepository)
+        user_id = uuid.uuid4()
+        plain = [str(c) for c in repo.filters(user_id=user_id, params=TransactionListParams())]
+        only = [str(c) for c in repo.filters(user_id=user_id, params=TransactionListParams(uncategorized=True))]
+        self.assertEqual(len(only), len(plain) + 2)
+        self.assertTrue(any("category_id IS NULL" in c for c in only))
+        self.assertTrue(any("kind" in c for c in only))
